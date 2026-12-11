@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DuniaKain: Deck Pitching</title>
+<style>
+:root{
+  --ink:#14213D; --ink2:#22345C; --paper:#FBF6EC; --paper2:#F1E6D0; --terra:#A83B16; --ochre:#F2B84B;
+  --teal:#14675F; --muted:#454F63; --line:#14213D; --white:#fff;
+  --serif:Georgia,"Times New Roman",serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#0A1020;font-family:var(--sans);color:var(--ink);overflow:hidden}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+:focus-visible{outline:4px solid #2F6FED;outline-offset:3px}
+.slide.dark :focus-visible,.controls :focus-visible{outline-color:var(--ochre)}
+
+/* ===== frame + scaling ===== */
+#frame{position:fixed;left:0;right:0;top:0;bottom:var(--bottom,64px);overflow:hidden}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:center center;transform:translate(-50%,-50%) scale(.5);background:var(--paper);overflow:hidden}
+
+/* ===== slides ===== */
+.slide{position:absolute;inset:0;background:var(--paper);color:var(--ink);visibility:hidden;opacity:0;transform:translateX(24px);transition:opacity .35s ease,transform .35s ease,visibility 0s .35s}
+.slide.active{visibility:visible;opacity:1;transform:none;transition:opacity .35s ease,transform .35s ease}
+.slide.dark{background:var(--ink);color:var(--paper)}
+.band{position:absolute;left:0;right:0;top:0;height:24px;background:var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='24' viewBox='0 0 48 24'%3E%3Cpath d='M0 12L12 0l12 12-12 12z' fill='%23A83B16'/%3E%3Cpath d='M24 12L36 0l12 12-12 12z' fill='%23F2B84B'/%3E%3C/svg%3E") repeat-x}
+.slide header{position:absolute;left:120px;right:120px;top:64px}
+.kicker{font-size:26px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--terra)}
+.slide.dark .kicker{color:var(--ochre)}
+h2{font-family:var(--serif);font-size:62px;line-height:1.1;margin-top:10px;font-weight:700}
+.body{position:absolute;left:120px;right:120px;top:240px;bottom:104px;display:flex;flex-direction:column;justify-content:center;gap:28px;font-size:34px;line-height:1.4}
+.body .grid>.card{display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
+.card>*{max-width:100%}
+.slide footer{position:absolute;left:120px;right:120px;bottom:34px;display:flex;justify-content:space-between;align-items:center;font-size:22px;color:var(--muted)}
+.slide.dark footer{color:#D9DEEA}
+.brand{font-family:var(--serif);font-weight:700;letter-spacing:.04em}
+.who{display:flex;gap:16px;align-items:center}
+.pill{border:2px solid currentColor;border-radius:999px;padding:2px 16px;font-weight:600}
+.notes{display:none}
+
+/* ===== fragments ===== */
+.frag{visibility:hidden;opacity:0;transform:translateY(12px);transition:opacity .35s ease,transform .35s ease,visibility 0s .35s}
+.frag.on{visibility:visible;opacity:1;transform:none;transition:opacity .35s ease,transform .35s ease}
+
+/* ===== components ===== */
+.grid{display:grid;gap:26px}
+.c2{grid-template-columns:repeat(2,1fr)} .c3{grid-template-columns:repeat(3,1fr)} .c4{grid-template-columns:repeat(4,1fr)} .c5{grid-template-columns:repeat(5,1fr)}
+.card{background:var(--white);border:3px solid var(--ink);border-radius:22px;padding:26px 30px}
+.card.tint{background:var(--paper2)}
+.card.ink{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.card.terra{background:var(--terra);color:#fff;border-color:var(--terra)}
+.card h3{font-family:var(--serif);font-size:42px;line-height:1.15;margin-bottom:10px}
+.card.sm h3{font-size:36px} .card.sm{padding:22px 26px;font-size:31px;line-height:1.32}
+.num{font-family:var(--serif);font-weight:700;font-size:120px;line-height:1;color:var(--terra)}
+.num.md{font-size:80px}
+.dark .num,.card.ink .num{color:var(--ochre)}
+.lbl{font-size:30px;color:var(--muted)} .dark .lbl,.card.ink .lbl{color:#D9DEEA}
+.tag{display:inline-block;font-size:24px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 14px;border-radius:8px;background:var(--ink);color:var(--paper);margin-bottom:10px}
+.tag.o{background:var(--ochre);color:var(--ink)} .tag.t{background:var(--teal);color:#fff} .tag.r{background:var(--terra);color:#fff}
+ul.l{list-style:none;display:flex;flex-direction:column;gap:12px}
+ul.l li{padding-left:40px;position:relative}
+ul.l li::before{content:"";position:absolute;left:6px;top:.5em;width:16px;height:16px;background:var(--terra);transform:rotate(45deg)}
+.dark ul.l li::before{background:var(--ochre)}
+.bm{font-size:25px!important;padding:16px 18px!important}.bm .tag{font-size:20px}
+.note{font-size:28px;color:var(--muted);border-left:6px solid var(--ochre);padding-left:20px}
+.dark .note{color:#D9DEEA}
+table{width:100%;border-collapse:collapse;font-size:31px;line-height:1.3;background:#fff}
+caption{text-align:left;font-size:26px;color:var(--muted);padding-bottom:10px;caption-side:bottom;padding-top:12px}
+th,td{border:2px solid var(--ink);padding:14px 20px;text-align:left;vertical-align:top}
+thead th{background:var(--ink);color:var(--paper);font-size:29px}
+tbody th{background:var(--paper2);font-weight:700}
+td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
+tr.hl td,tr.hl th{background:#FCE9B8;font-weight:700}
+.steps{display:flex;align-items:stretch;gap:0}
+.step{flex:1;background:#fff;border:3px solid var(--ink);padding:28px 16px;text-align:center;font-weight:700;font-size:32px;position:relative;display:flex;flex-direction:column;justify-content:center;gap:6px;clip-path:polygon(0 0,calc(100% - 28px) 0,100% 50%,calc(100% - 28px) 100%,0 100%,28px 50%);margin-left:-10px}
+.step:first-child{clip-path:polygon(0 0,calc(100% - 28px) 0,100% 50%,calc(100% - 28px) 100%,0 100%);margin-left:0}
+.step small{display:block;font-weight:400;font-size:24px;color:var(--muted)}
+.step.hi{background:var(--terra);color:#fff;border-color:var(--terra)} .step.hi small{color:#fff}
+.bar{display:flex;height:96px;border:3px solid var(--ink);border-radius:14px;overflow:hidden;font-weight:700;font-size:30px}
+.bar>div{display:flex;align-items:center;justify-content:center;padding:0 12px;text-align:center}
+.hatch{background:repeating-linear-gradient(135deg,#fff 0 12px,#E5D8BD 12px 24px)}
+.badge{display:inline-flex;align-items:center;justify-content:center;width:56px;height:56px;border-radius:50%;background:var(--ink);color:var(--paper);font-weight:700;font-size:28px;flex:none}
+.card.ink .badge{background:var(--ochre);color:var(--ink)}
+.row{display:flex;gap:20px;align-items:flex-start}
+.big-quote{font-family:var(--serif);font-size:76px;line-height:1.15}
+.hero{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:0 140px}
+.hero>*{max-width:1180px}
+.hero h2{font-size:110px;line-height:1.05}
+.hero .sub{font-size:38px;margin-top:26px;line-height:1.35}
+.diamonds{position:absolute;right:-60px;top:24px;bottom:0;width:520px;opacity:.9;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='104' height='104' viewBox='0 0 104 104'%3E%3Cpath d='M52 4L100 52 52 100 4 52z' fill='none' stroke='%23F2B84B' stroke-width='4'/%3E%3Cpath d='M52 28L76 52 52 76 28 52z' fill='%23A83B16'/%3E%3C/svg%3E") repeat}
+
+/* ===== controls ===== */
+.controls{position:fixed;left:0;right:0;bottom:0;min-height:56px;display:flex;align-items:center;gap:10px;padding:8px 14px;background:#0F182E;color:#EDEFF5;font-size:16px;z-index:10;transition:opacity .3s}
+body.idle .controls:not(:focus-within){opacity:0}
+.controls button{font:inherit;color:#fff;background:#22345C;border:2px solid #5A6A91;border-radius:10px;padding:8px 14px;min-height:42px;cursor:pointer}
+.controls button:hover{background:#2E4577} .controls button[aria-pressed="true"]{background:var(--ochre);color:var(--ink);border-color:var(--ochre)}
+.controls .count{min-width:96px;text-align:center;font-variant-numeric:tabular-nums}
+.controls input[type=range]{flex:1;min-width:80px;height:28px;accent-color:var(--ochre);cursor:pointer}
+.spacer{flex:0 0 6px}
+@media (max-width:760px){.controls .txt{display:none}}
+
+/* notes panel */
+#notes{position:fixed;left:0;right:0;bottom:var(--ctl,56px);max-height:30vh;overflow:auto;background:#F7F1E3;color:var(--ink);border-top:4px solid var(--ochre);padding:14px 24px;font-size:18px;line-height:1.5;z-index:9}
+#notes[hidden]{display:none}
+#notes strong{font-family:var(--serif)}
+
+/* dialogs */
+dialog{border:none;border-radius:20px;padding:28px 32px;max-width:min(1040px,92vw);width:100%;max-height:88vh;overflow:auto;background:var(--paper);color:var(--ink);font-size:19px;line-height:1.45}
+dialog::backdrop{background:rgba(10,16,32,.72)}
+dialog h2{font-size:34px;margin:0 0 14px}
+dialog .close{float:right;font:inherit;padding:8px 16px;border-radius:10px;border:2px solid var(--ink);background:#fff;cursor:pointer;min-height:42px}
+kbd{font-family:ui-monospace,Menlo,Consolas,monospace;background:#fff;border:2px solid var(--ink);border-bottom-width:4px;border-radius:7px;padding:1px 9px;font-size:.92em}
+dialog table{font-size:18px} dialog th,dialog td{padding:8px 14px}
+.ovg{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;list-style:none}
+.ovg button{width:100%;text-align:left;font:inherit;background:#fff;border:2px solid var(--ink);border-radius:12px;padding:12px 14px;cursor:pointer;min-height:84px}
+.ovg button:hover,.ovg button[aria-current="true"]{background:#FCE9B8}
+.ovg b{display:block;font-family:var(--serif);font-size:18px;margin-bottom:2px}
+.ovg span{font-size:15px;color:var(--muted)}
+#toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:8px 22px;border-radius:10px;font-size:22px;z-index:20;border:2px solid var(--ochre)}
+#toast[hidden]{display:none}
+
+@media (prefers-reduced-motion:reduce){.slide,.frag,.controls{transition:none!important}}
+
+/* ===== print: satu slide per halaman 16:9 ===== */
+@media print{
+  @page{size:1920px 1080px;margin:0}
+  html,body{overflow:visible;height:auto;background:#fff}
+  #frame{position:static;overflow:visible}
+  #stage{position:static;transform:none!important;width:1920px;height:auto;overflow:visible}
+  .slide{position:relative;width:1920px;height:1080px;visibility:visible!important;opacity:1!important;transform:none!important;break-after:page;page-break-after:always}
+  .frag{visibility:visible!important;opacity:1!important;transform:none!important}
+  .slide,.frag{transition:none!important}
+  .controls,#notes,dialog,#toast{display:none!important}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<h1 class="sr-only">DuniaKain: presentasi pitching untuk investor dan mitra strategis</h1>
+<div id="live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+<div id="frame">
+<main id="stage" aria-label="Presentasi DuniaKain" tabindex="-1">
+
+<!-- 1 -->
+<section class="slide dark" data-title="Pembuka: DuniaKain" data-speaker="Ajani" data-time="00:00" data-section="Pembuka">
+  <div class="band" aria-hidden="true"></div><div class="diamonds" aria-hidden="true"></div>
+  <div class="hero">
+    <p class="kicker">Pitching untuk investor dan mitra strategis</p>
+    <h2 style="margin-top:22px">DuniaKain</h2>
+    <p class="sub" style="font-family:var(--serif);font-size:48px">Memberdayakan pengrajin lokal melalui eksposur dunia ekspor-impor</p>
+    <p class="sub" style="font-size:32px;margin-top:40px">Social enterprise yang membantu pengrajin tenun ikat Desa Troso, Jepara, mengekspor kain atas nama mereka sendiri.</p>
+    <p class="sub" style="font-size:28px;margin-top:40px;color:#D9DEEA">Ajani Alexander Jovan Frederik &nbsp;·&nbsp; Falza Mufathan Zenanda &nbsp;·&nbsp; Ahmad Kenzie Aryasatya &nbsp;·&nbsp; Azmy Nurussofy</p>
+  </div>
+  <div class="notes">Sapa audiens. Pegang selembar tenun ikat Troso jika ada. Perkenalkan DuniaKain dan keempat anggota tim. Hook utama ada di slide berikutnya.</div>
+</section>
+
+<!-- 2 -->
+<section class="slide dark" data-title="Hook: nilai selembar kain" data-speaker="Ajani" data-time="00:00" data-section="Permasalahan">
+  <div class="band" aria-hidden="true"></div>
+  <header><p class="kicker">Bagian 1 · Permasalahan</p><h2>Selembar kain, berminggu-minggu kerja</h2></header>
+  <div class="body" style="justify-content:center;gap:40px">
+    <p class="big-quote frag" data-frag>Merancang motif. Mengikat benang satu per satu. Mewarnai. Menenun dengan tangan.</p>
+    <p class="big-quote frag" data-frag style="color:var(--ochre)">Setiap benang menyimpan tradisi dan keterampilan turun-temurun.</p>
+    <p class="big-quote frag" data-frag>Namun di pasar, nilainya disamakan dengan kain cetak pabrikan.</p>
+  </div>
+  <div class="notes">"Bayangkan Anda menghabiskan berminggu-minggu merancang motif, mengikat benang satu per satu, mewarnai, hingga menenun selembar kain dengan tangan." Tekan lanjut untuk memunculkan tiga kalimat bertahap. Tutup dengan: saat masuk pasar, nilainya disamakan dengan kain pabrikan.</div>
+</section>
+
+<!-- 3 -->
+<section class="slide" data-title="Ketimpangan nilai di tingkat pengrajin" data-speaker="Kenzie" data-time="01:00" data-section="Permasalahan">
+  <div class="band" aria-hidden="true"></div>
+  <header><p class="kicker">Bagian 1 · Permasalahan</p><h2>Pengrajin Troso menerima hanya sebagian nilai</h2></header>
+  <div class="body">
+    <div class="grid c2" style="grid-template-columns:1fr 1.25fr;gap:40px;align-items:stretch">
+      <div style="display:flex;flex-direction:column;gap:22px">
+        <div class="card"><p class="num">Rp300.000</p><p class="lbl">diterima pengrajin per lembar (asumsi dasar tim)</p></div>
+        <div class="card"><p class="num">55%</p><p class="lbl">dari harga jual akhir</p></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:22px">
+        <div>
+          <p class="lbl" style="margin-bottom:8px">Pembagian nilai di kanal domestik lama</p>
+          <div class="bar" role="img" aria-label="Diagram batang: 55 persen diterima pengrajin, sisanya sekitar 45 persen untuk perantara dan rantai distribusi">
+            <div style="width:55%;background:var(--teal);color:#fff">Pengrajin 55%</div>
+            <div class="hatch" style="width:45%">Perantara ≈ 45%</div>
+          </div>
+        </div>
+        <ul class="l">
+          <li>Toko lokal dan <em>marketplace</em> domestik bekerja dengan logika harga dan fungsi.</li>
+          <li>Cerita budaya, kerumitan motif, dan proses panjang tidak tertangkap dalam harga jual.</li>
+          <li>Rantai distribusi panjang: sebagian besar nilai diambil perantara.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="notes">Sentra tenun ikat Desa Troso, Jepara. Angka Rp300.000 dan 55% adalah asumsi dasar tim di lapangan. Di pasar internasional, kain handmade autentik punya apresiasi harga yang jauh lebih tinggi.</div>
+</section>
+
+<!-- 4 -->
+<section class="slide" data-title="Hambatan ekspor bagi pengrajin mikro dan kecil" data-speaker="Falza" data-time="02:30" data-section="Permasalahan">
+  <div class="band" aria-hidden="true"></div>
+  <header><p class="kicker">Bagian 1 · Permasalahan</p><h2>Mengapa pengrajin tidak langsung mengekspor?</h2></header>
+  <div class="body">
+    <p>Tembok birokrasi: enam hal yang harus beres sebelum kain keluar negeri.</p>
+    <div class="steps" role="list" aria-label="Tahapan prosedur ekspor">
+      <div class="step" role="listitem"><span>NIB</span><small>Nomor Induk Berusaha</small></div>
+      <div class="step" role="listitem"><span>NPWP</span><small>Legalitas pajak</small></div>
+      <div class="step" role="listitem"><span>Kode HS</span><small>Per produk</small></div>
+      <div class="step" role="listitem"><span>Invoice</span><small>dan packing list</small></div>
+      <div class="step" role="listitem"><span>PEB</span><small>Pemberitahuan Ekspor Barang</small></div>
+      <div class="step" role="listitem"><span>Jalur kirim</span><small>Sesuai ukuran order</small></div>
+    </div>
+    <div class="card terra" style="margin-top:12px"><h3>Satu kesalahan bisa mahal</h3><p>Salah kode HS dapat membuat barang tertahan di bea cukai atau ditolak di negara tujuan. Keterbatasan informasi dan pengalaman membuat banyak pengrajin tetap bergantung pada kanal domestik.</p></div>
+  </div>
+  <div class="notes">Untuk mengekspor secara legal, pengrajin mikro dan kecil harus mengurus NIB, NPWP, menentukan kode HS, menyusun invoice dan packing list, hingga PEB.</div>
+</section>
+
+<!-- 5 -->
+<section class="slide" data-title="Celah ekosistem yang diisi DuniaKain" data-speaker="Falza" data-time="03:00" data-section="Permasalahan">
+  <div class="band" aria-hidden="true"></div>
+  <header><p class="kicker">Bagian 1 · Permasalahan</p><h2>Solusi yang ada baru menutup separuh kebutuhan</h2></header>
+  <div class="body">
+    <div class="grid c3" style="flex:1">
+      <div class="card">
+        <span class="tag">Marketplace global</span>
+        <h3>Etsy, Amazon Handmade</h3>
+        <ul class="l" style="font-size:32px">
+          <li><b>Ada:</b> akses ke pembeli handmade</li>
+          <li><b>Tidak ada:</b> layanan ekspor, pengrajin mengurus sendiri</li>
+        </ul>
+      </div>
+      <div class="card">
+        <span class="tag">Pendampingan ekspor</span>
+        <h3>Klinik Ekspor, Export Center, Alibaba.com</h3>
+        <ul class="l" style="font-size:32px">
+          <li><b>Ada:</b> bantuan prosedur ekspor</li>
+          <li><b>Tidak ada:</b> akses ke pembeli, harus dicari sendiri</li>
+        </ul>
+      </div>
+      <div class="card ink">
+        <span class="tag o">DuniaKain</span>
+        <h3>Satu layanan terpadu</h3>
+        <ul class="l" style="font-size:32px">
+          <li>layanan ekspor</li>
+          <li>akses pembeli luar negeri</li>
+          <li>kurasi estetika dan narasi</li>
+        </ul>
+      </div>
+    </div>
+    <p class="note">Di celah inilah DuniaKain berdiri.</p>
+  </div>
+  <div class="notes">Etsy dan Amazon Handmade mempertemukan pembeli tetapi pengrajin mengurus ekspor sendiri. Klinik Ekspor membantu prosedur tetapi tidak membawa pembeli.</div>
+</section>
+
+<!-- 6 -->
+<section class="slide" data-title="Solusi: tiga pilar DuniaKain" data-speaker="Ajani" data-time="03:30" data-section="Solusi">
+  <div class="band" aria-hidden="true"></div>
+  <header><p class="kicker">Bagian 2 · Solusi dan produk</p><h2>Solusi satu pintu, tiga pilar</h2></header>
+  <div class="body">
+    <div class="grid c3" style="flex:1">
+      <div class="card"><span class="badge" aria-hidden="true">1</span><h3 style="margin-top:14px">Kurasi estetika dan narasi</h3><p>Menyeleksi kualitas, membina pengrajin, dan menyampaikan cerita di balik setiap motif.</p></div>
+      <div class="card"><span class="badge" aria-hidden="true">2</span><h3 style="margin-top:14px">Pendampingan ekspor</h3><p>Dokumen, legalitas, dan koordinasi pengiriman bersama mitra berlisensi.</p></div>
+      <div class="card"><span class="badge" aria-hidden="true">3</span><h3 style="margin-top:14px">Akses langsung ke pembeli</h3><p>Pembeli eceran dan grosir di Singapura dan Jepang melalui website dan Instagram.</p></div>
+    </div>
+    <p class="note">Pengrajin tetap menjadi eksportir atas nama dan NIB mereka sendiri.</p>
+  </div>
+  <div class="notes">Tampilkan mockup website: katalog, profil pengrajin, konten Instagram proses menenun.</div>
+</section>
+
+<!-- 7 -->
+<section class="slide" data-title="Prinsip asset-light dan website fase pertama" data-speaker="Ajani" data-time="04:15" data-section="Solusi">
+  <div class="band" aria-hidden="true"></div>
+  <header><p class="kicker">Bagian 2 · Solusi dan produk</p><h2>Prinsip asset-light</h2></header>
+  <div class="body">
+    <div class="grid c2" style="gap:30px">
+      <div class="card tint"><h3>DuniaKain tidak</h3>
+        <ul class="l"><li>membeli kain dari pengrajin</li><li>menyewa gudang atau menyimpan stok</li><li>bertindak sebagai PPJK</li></ul></div>
+      <div class="card ink"><h3>Hasilnya</h3>
+        <ul class="l"><li>kebutuhan modal awal sangat efisien</li><li>tidak ada risiko stok mati</li><li>barang milik pengrajin hingga diterima pembeli</li></ul></div>
+    </div>
+    <div class="card"><span class="tag t">Fase 1</span> <strong>Website informasional tanpa checkout:</strong> katalog, profil pengrajin yang transparan, dan formulir atau chat <em>inquiry</em>. Pesanan diproses manual dan responsif oleh tim. Instagram menampilkan motif dan proses pembuatan kain.</div>
+  </div>
+  <div class="notes">Kepemilikan barang tetap di pengrajin. Tanpa checkout otomatis untuk menekan biaya dan risiko teknis di awal.</div>
+</section>
+
+<!-- 8 -->
+<section class="slide" data-title="Alur layanan end to end" data-speaker="Falza" data-time="05:00" data-section="Solusi">
+  <div class="band" aria-hidden="true"></div>
+  <header><p class="kicker">Bagian 2 · Solusi dan produk</p><h2>Alur layanan end to end: 8 langkah, 4 tahap</h2></header>
+  <div class="body">
+    <div class="grid c4" style="flex:1;gap:20px">
+      <div class="card sm tint"><span class="tag">Tahap 1 · Persiapan</span>
+        <ol class="l" style="list-style:none;display:flex;flex-direction:column;gap:10px"><li><b>1</b> Pengrajin mendaftar</li><li><b>2</b> Mengikuti kurasi</li><li><b>3</b> Ditempatkan di jalur A, B, atau C</li></ol></div>
+      <div class="card sm tint"><span class="tag">Tahap 2 · Pesanan</span>
+        <ol class="l" style="list-style:none;display:flex;flex-direction:column;gap:10px"><li><b>4</b> Pembeli mengirim <em>inquiry</em></li><li><b>5</b> Tim memastikan stok, harga, ongkir, lalu menyepakati pesanan</li></ol></div>
+      <div class="card sm tint"><span class="tag">Tahap 3 · Pemenuhan</span>
+        <ol class="l" style="list-style:none;display:flex;flex-direction:column;gap:10px"><li><b>6</b> Siapkan invoice, packing list, pesan pengiriman via mitra berlisensi</li><li><b>7</b> Lacak hingga tiba dan konfirmasi penerimaan</li></ol></div>
+      <div class="card sm tint"><span class="tag">Tahap 4 · Pencatatan</span>
+        <ol class="l" style="list-style:none;display:flex;flex-direction:column;gap:10px"><li><b>8</b> Catat data order dan harga sebagai dasar pengukuran dampak</li></ol></div>
+    </div>
+    <p class="note">Hanya pengrajin jalur A yang tampil di website. Jalur B dan C tetap punya jalan naik kelas.</p>
+  </div>
+  <div class="notes">Ringkas alur dari pendaftaran sampai pencatatan data dampak. Proses penerimaan pesanan manual pada fase pertama.</div>
+</section>
+
+<!-- 9 -->
+<section class="slide" data-title="Alur pengiriman eceran dan grosir" data-speaker="Falza" data-time="05:30" data-section="Solusi">
+  <div class="band" aria-hidden="true"></div>
+  <header><p class="kicker">Bagian 2 · Solusi dan produk</p><h2>Dua jalur pengiriman agar efisien</h2></header>
+  <div class="body">
+    <table>
+      <caption>Asumsi per order. Mengikuti penjelasan Ditjen Bea dan Cukai untuk ekspor UMKM (barang kiriman vs kargo).</caption>
+      <thead><tr><th scope="col">Aspek</th><th scope="col">Eceran</th><th scope="col">Grosir</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Jumlah per order</th><td>3 lembar, Rp1.800.000</td><td>30 lembar, Rp18.000.000</td></tr>
+        <tr><th scope="row">Pengiriman</th><td>Jasa titipan atau pos</td><td>Kargo via <em>forwarder</em> atau PPJK</td></tr>
+        <tr><th scope="row">Pembuat PEB</th><td>Perusahaan jasa titipan atau pos</td><td>Eksportir atau PPJK</td></tr>
+        <tr><th scope="row">Hal khusus</th><td>Ongkir per unit tinggi; konsolidasi bila memungkinkan</td><td>Pesanan berulang, sampel, bayar sebagian di muka</td></tr>
+      </tbody>
+    </table>
+    <p class="note">DuniaKain bekerja sama dengan minimal dua mitra logistik untuk mengurangi ketergantungan pada satu penyedia.</p>
+  </div>
+  <div class="notes">Eceran asumsi 3 lembar via jasa titipan atau pos, PEB dibuat penyedia jasa. Grosir asumsi 30 lembar via kargo forwarder atau PPJK berlisensi.</div>
+</section>
+
+<!-- 10 -->
+<section class="slide" data-title="Kepatuhan ekspor: checklist per pengiriman" data-speaker="Falza" data-time="05:45" data-section="Solusi">
+  <div class="band" aria-hidden="true"></div>
+  <header><p class="kicker">Bagian 2 · Solusi dan produk</p><h2>Kepatuhan lewat checklist di setiap pengiriman</h2></header>
+  <div class="body">
+    <div class="grid c2" style="gap:22px;flex:1">
+      <div class="card sm"><h3>NIB dan NPWP pengrajin</h3><p>Legalitas pengrajin sebagai eksportir. NIB diurus lewat OSS dengan pendampingan tim.</p></div>
+      <div class="card sm"><h3>Kode HS dan syarat impor</h3><p>Ditentukan per produk; menentukan pembatasan, pungutan, dan syarat di negara tujuan.</p></div>
+      <div class="card sm"><h3>PEB lewat INSW/CEISA</h3><p>Dilengkapi invoice, packing list, dan dokumen pengangkutan.</p></div>
+      <div class="card sm"><h3>SKA bila tarif preferensial</h3><p>Surat Keterangan Asal hanya disiapkan jika pengiriman memanfaatkan tarif preferensial.</p></div>
+    </div>
+    <p class="note">DuniaKain berperan sebagai pendamping, bukan PPJK. Risiko diperkecil dengan Klinik Ekspor, mitra berlisensi, dan tinjauan regulasi setiap kuartal.</p>
+  </div>
+  <div class="notes">Tekankan: DuniaKain tidak bertindak sebagai PPJK dan tidak membeli barang. Pengrajin eksportir atas namanya sendiri.</div>
+</section>
+
+<!-- 11 -->
+<section class="slide" data-title="Kurasi longgar: empat kriteria, tiga jalur" data-speaker="Kenzie" data-time="06:00" data-section="Solusi">
+  <div class="band" aria-hidden="true"></div>
+  <header><p class="kicker">Bagian 2 · Solusi dan produk</p><h2>Kurasi longgar: 4 kriteria, 3 jalur</h2></header>
+  <div class="body">
+    <div class="grid" style="grid-template-columns:1fr 1.15fr;gap:34px;flex:1">
+      <div class="card tint sm">
+        <h3>Empat kriteria</h3>
+        <ul class="l" style="gap:10px">
+          <li><b>Kualitas:</b> warna tidak luntur, tepi rapi, ukuran konsisten</li>
+          <li><b>Kapasitas:</b> minimal 20 lembar per bulan</li>
+          <li><b>Kelengkapan:</b> NIB dan NPWP, atau diurus dalam 30 hari</li>
+          <li><b>Narasi:</b> deskripsi motif, bahan, dan proses</li>
+        </ul>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:18px">
+        <div class="card sm" style="border-color:var(--teal)"><span class="tag t">Jalur A · Siap ekspor</span><p>Memenuhi keempat kriteria. Tampil di website dan siap menerima pesanan.</p></div>
+        <div class="card sm" style="border-color:var(--terra)"><span class="tag r">Jalur B · Pembinaan</span><p>Lolos kualitas, belum lengkap kapasitas, legalitas, atau narasi. Pendampingan 3 bulan, lalu dinilai ulang.</p></div>
+        <div class="card sm"><span class="tag">Jalur C · Observasi</span><p>Belum lolos kualitas. Tidak ditolak: dicatat dan ditinjau ulang setiap kuartal.</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="notes">Kualitas tidak bisa ditawar; kekurangan lain bisa diperbaiki lewat pendampingan. Kurasi sebagai sarana naik kelas, bukan hanya penyaring.</div>
+</section>
+
+<!-- 12 -->
+<section class="slide" data-title="Target pasar dan peta ekspansi" data-speaker="Kenzie" data-time="07:00" data-section="Pasar">
+  <div class="band" aria-hidden="true"></div>
+  <header><p class="kicker">Bagian 3 · Target pasar dan peluang</p><h2>Akses global untuk estetika tekstil Indonesia</h2></header>
+  <div class="body">
+    <div class="grid c2" style="gap:26px">
+      <div class="card sm"><span class="tag">Pembeli eceran</span><p>Individu atau toko kecil, rata-rata <b>3 lembar</b> per order. Mencari keaslian dan nilai cerita kain.</p></div>
+      <div class="card sm"><span class="tag o">Pembeli grosir</span><p>Butik atau <em>retailer</em>, rata-rata <b>30 lembar</b> per order. Butuh pasokan rutin dan kemudahan kargo.</p></div>
+    </div>
+    <div class="grid c2" style="gap:26px">
+      <div class="card ink"><p class="tag o">Bulan 1 sampai 6</p><h3>Singapura</h3><p style="font-size:30px">Dekat, ongkir terjangkau, komunikasi berbahasa Inggris untuk menguji alur operasional.</p></div>
+      <div class="card ink"><p class="tag o">Bulan 7 sampai 12</p><h3>Jepang</h3><p style="font-size:30px">Apresiasi budaya sangat tinggi terhadap kerajinan tekstil buatan tangan.</p></div>
+    </div>
+    <p class="note">Kesediaan pembeli luar negeri membayar premium untuk cerita dan estetika adalah hipotesis utama yang diuji selama pilot, bukan asumsi buta.</p>
+  </div>
+  <div class="notes">Positioning: tidak bertarung di perang harga domestik. Ekspansi bertahap: Singapura dulu untuk menguji alur, Jepang setelah proses matang.</div>
+</section>
+
+<!-- 13 -->
+<section class="slide" data-title="Posisi terhadap kompetitor" data-speaker="Ajani" data-time="08:30" data-section="Pasar">
+  <div class="band" aria-hidden="true"></div>
+  <header><p class="kicker">Bagian 3 · Target pasar dan peluang</p><h2>Posisi DuniaKain di antara pembanding</h2></header>
+  <div class="body">
+    <table>
+      <caption>Faire: acuan komisi sekitar 15% (Amerika Utara), sumber lain 15 sampai 25%. Acuan umum dan tidak sepenuhnya setara.</caption>
+      <thead><tr><th scope="col">Pembanding</th><th scope="col">Peran</th><th scope="col">Posisi DuniaKain</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Tokopedia, Shopee</th><td>Marketplace domestik umum, fungsi dan harga</td><td>Menargetkan pasar luar negeri dan nilai estetika</td></tr>
+        <tr><th scope="row">Etsy, Amazon Handmade</th><td>Marketplace global produk handmade</td><td>Menghilangkan beban ekspor yang melumpuhkan pengrajin kecil</td></tr>
+        <tr><th scope="row">Faire</th><td>Marketplace grosir B2B, komisi 15% sampai 25%</td><td class="r" style="text-align:left">Komisi <b>10%</b>, dengan kurasi dan pendampingan ekspor terpadu</td></tr>
+        <tr><th scope="row">Klinik Ekspor, Export Center, Alibaba.com</th><td>Pendampingan prosedur ekspor</td><td>Menggabungkan prosedur dengan akses pembeli dan kurasi</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="notes">Komisi 10% jauh lebih bersahabat bagi pengrajin dibanding platform grosir sejenis.</div>
+</section>
+
+<!-- 14 -->
+<section class="slide" data-title="Social Business Model Canvas, 10 blok" data-speaker="Azmy" data-time="10:00" data-section="Model bisnis">
+  <div class="band" aria-hidden="true"></div>
+  <header><p class="kicker">Bagian 4 · Model bisnis</p><h2>Social Business Model Canvas</h2></header>
+  <div class="body" style="top:225px">
+    <div class="grid c5" style="grid-template-rows:1fr 1fr;flex:1;gap:16px">
+      <div class="card sm bm frag" data-frag><span class="tag">1 · Penerima manfaat</span><p>Pengrajin Troso dan keluarga. Pilot: 8 pengrajin.</p></div>
+      <div class="card sm bm frag" data-frag><span class="tag">2 · Segmen pelanggan</span><p>Pembeli eceran dan grosir, Singapura dan Jepang.</p></div>
+      <div class="card sm bm frag" data-frag><span class="tag">3 · Proposisi nilai</span><p>Kain autentik dan cerita, transaksi mudah. Bagi pengrajin: pengakuan, pengalaman ekspor, harga layak.</p></div>
+      <div class="card sm bm frag" data-frag><span class="tag">4 · Kanal</span><p>Website (katalog, profil) dan Instagram (proses tenun).</p></div>
+      <div class="card sm bm frag" data-frag><span class="tag">5 · Hubungan</span><p>Kemitraan kekeluargaan dan pembinaan; transparansi dan respons cepat.</p></div>
+      <div class="card sm bm frag" data-frag><span class="tag o">6 · Pendapatan</span><p>Komisi 10% dari nilai barang. Ongkir dan dokumen <em>at cost</em>.</p></div>
+      <div class="card sm bm frag" data-frag><span class="tag">7 · Aktivitas utama</span><p>Kurasi dan pembinaan, dokumen dan logistik, pemasaran digital.</p></div>
+      <div class="card sm bm frag" data-frag><span class="tag">8 · Mitra utama</span><p><em>Forwarder</em>/PPJK, Bea Cukai (Klinik Ekspor), dinas, komunitas pengrajin.</p></div>
+      <div class="card sm bm frag" data-frag><span class="tag">9 · Struktur biaya</span><p>Tetap: pemasaran, pembinaan, web. Variabel: packing dan dokumen per order.</p></div>
+      <div class="card sm bm frag" data-frag><span class="tag o">10 · Surplus</span><p>Seluruh laba direinvestasikan, tidak dibagikan ke pemilik.</p></div>
+    </div>
+  </div>
+  <div class="notes">Tekan lanjut untuk memunculkan satu blok per langkah sesuai penjelasan Azmy. Sepuluh elemen: penerima manfaat, segmen, proposisi nilai, kanal, hubungan, pendapatan, aktivitas, mitra, biaya, surplus.</div>
+</section>
+
+<!-- 15 -->
+<section class="slide" data-title="Sumber pendapatan: komisi 10%" data-speaker="Azmy" data-time="12:00" data-section="Model bisnis">
+  <div class="band" aria-hidden="true"></div>
+  <header><p class="kicker">Bagian 4 · Model bisnis</p><h2>Komisi 10%, pengrajin menerima 90%</h2></header>
+  <div class="body">
+    <div>
+      <p class="lbl" style="margin-bottom:8px">Harga jual ke pembeli: Rp600.000 per lembar</p>
+      <div class="bar" role="img" aria-label="Rp540.000 untuk pengrajin atau 90 persen, Rp60.000 untuk DuniaKain atau 10 persen">
+        <div style="width:90%;background:var(--teal);color:#fff">Pengrajin Rp540.000 (90%)</div>
+        <div style="width:10%;background:var(--ochre)">Rp60.000</div>
+      </div>
+    </div>
+    <div class="grid c3" style="gap:24px">
+      <div class="card"><p class="num md">Rp300.000</p><p class="lbl">kanal lama (asumsi)</p></div>
+      <div class="card ink"><p class="num md">Rp540.000</p><p class="lbl">melalui DuniaKain</p></div>
+      <div class="card terra"><p class="num md" style="color:#fff">+80%</p><p style="font-size:30px">kenaikan Rp240.000 per lembar</p></div>
+    </div>
+    <p class="note">Ongkos kirim dan biaya dokumen dibebankan ke pembeli sesuai biaya sebenarnya (<em>at cost</em>), tidak menjadi pendapatan maupun biaya DuniaKain.</p>
+  </div>
+  <div class="notes">Dari Rp600.000, pengrajin bersih Rp540.000 dan DuniaKain Rp60.000. Komisi 10% tidak menghapus kenaikan harga yang diterima pengrajin.</div>
+</section>
+
+<!-- 16 -->
+<section class="slide" data-title="Empat indikator dampak 12 bulan" data-speaker="Kenzie" data-time="13:00" data-section="Dampak">
+  <div class="band" aria-hidden="true"></div>
+  <header><p class="kicker">Bagian 5 · Dampak sosial dan lingkungan</p><h2>Empat indikator dampak dalam 12 bulan</h2></header>
+  <div class="body">
+    <div class="grid c2" style="flex:1;gap:24px">
+      <div class="card frag" data-frag><span class="tag">1 · Harga di pengrajin</span><p class="num md">Rp300.000 → Rp540.000</p><p class="lbl">per lembar, naik 80%</p></div>
+      <div class="card frag" data-frag><span class="tag">2 · Porsi nilai akhir</span><p class="num md">55% → 90%</p><p class="lbl">dari harga barang diterima pengrajin</p></div>
+      <div class="card frag" data-frag><span class="tag">3 · Kemandirian ekspor</span><p class="num md">0 → 8 dari 8</p><p class="lbl">pengrajin mitra ekspor pertama atas NIB sendiri</p></div>
+      <div class="card frag" data-frag><span class="tag">4 · Akses pasar</span><p class="num md">0 → 2 negara</p><p class="lbl">Singapura dan Jepang</p></div>
+    </div>
+  </div>
+  <div class="notes">Tekan lanjut untuk memunculkan satu indikator per langkah. Pelan saat menyebut angka agar audiens sempat membaca. Baseline adalah asumsi.</div>
+</section>
+
+<!-- 17 -->
+<section class="slide" data-title="Metode pengukuran dan kontribusi SDGs" data-speaker="Kenzie" data-time="14:30" data-section="Dampak">
+  <div class="band" aria-hidden="true"></div>
+  <header><p class="kicker">Bagian 5 · Dampak sosial dan lingkungan</p><h2>Diukur objektif, selaras dengan SDGs</h2></header>
+  <div class="body">
+    <div class="card tint sm">
+      <h3>Metode pengukuran</h3>
+      <ul class="l"><li>Bandingkan harga pada jenis dan kualitas kain yang sama, kanal lama vs DuniaKain.</li><li>Laporan dampak tiap kuartal: empat indikator, kisah satu pengrajin, catatan pembelajaran.</li></ul>
+    </div>
+    <div class="grid c2" style="gap:26px;flex:1">
+      <div class="card ink"><span class="tag o">SDG 8</span><h3>Pekerjaan layak dan pertumbuhan ekonomi</h3><p style="font-size:30px">Meningkatkan pendapatan dan daya saing pengrajin mikro lewat akses pasar internasional.</p></div>
+      <div class="card ink"><span class="tag o">SDG 12</span><h3>Konsumsi dan produksi bertanggung jawab</h3><p style="font-size:30px">Melestarikan teknik tenun manual dan mendorong apresiasi konsumen pada kerajinan tradisional.</p></div>
+    </div>
+  </div>
+  <div class="notes">Validitas data dijaga dengan membandingkan jenis kain yang sama. Laporan dampak diterbitkan setiap kuartal.</div>
+</section>
+
+<!-- 18 -->
+<section class="slide" data-title="Biaya tetap dan unit economics" data-speaker="Azmy" data-time="15:30" data-section="Kelayakan finansial">
+  <div class="band" aria-hidden="true"></div>
+  <header><p class="kicker">Bagian 6 · Kelayakan finansial</p><h2>Asset-light: biaya tetap hanya Rp2,8 juta per bulan</h2></header>
+  <div class="body">
+    <div class="grid" style="grid-template-columns:.8fr 1.2fr;gap:34px">
+      <table>
+        <caption>Biaya tetap bulanan</caption>
+        <thead><tr><th scope="col">Pos</th><th scope="col" class="r">Nilai</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Pemasaran</th><td class="r">Rp1.500.000</td></tr>
+          <tr><th scope="row">Pembinaan dan operasional</th><td class="r">Rp1.000.000</td></tr>
+          <tr><th scope="row">Web dan domain</th><td class="r">Rp300.000</td></tr>
+          <tr class="hl"><th scope="row">Total</th><td class="r">Rp2.800.000</td></tr>
+        </tbody>
+      </table>
+      <table>
+        <caption>Unit economics per order (harga Rp600.000 per lembar)</caption>
+        <thead><tr><th scope="col"></th><th scope="col" class="r">Eceran (3 lembar)</th><th scope="col" class="r">Grosir (30 lembar)</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Nilai order</th><td class="r">Rp1.800.000</td><td class="r">Rp18.000.000</td></tr>
+          <tr><th scope="row">Komisi 10%</th><td class="r">Rp180.000</td><td class="r">Rp1.800.000</td></tr>
+          <tr><th scope="row">Biaya variabel</th><td class="r">Rp60.000</td><td class="r">Rp400.000</td></tr>
+          <tr class="hl"><th scope="row">Margin kontribusi</th><td class="r">Rp120.000</td><td class="r">Rp1.400.000</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Order grosir jauh lebih efisien: biaya variabel tidak naik sebanding jumlah lembar.</p>
+  </div>
+  <div class="notes">Satu order eceran menghasilkan margin Rp120.000, satu order grosir Rp1.400.000.</div>
+</section>
+
+<!-- 19 -->
+<section class="slide dark" data-title="Titik impas: 2 order grosir per bulan" data-speaker="Azmy" data-time="16:30" data-section="Kelayakan finansial">
+  <div class="band" aria-hidden="true"></div>
+  <header><p class="kicker">Bagian 6 · Kelayakan finansial</p><h2>Titik impas (break-even point)</h2></header>
+  <div class="body" style="justify-content:center">
+    <div class="grid c2" style="gap:34px;align-items:stretch">
+      <div class="card" style="color:var(--ink)"><p class="num" style="color:var(--terra)">2</p><p style="font-size:38px;font-weight:700">order grosir per bulan</p><p class="lbl" style="color:var(--muted)">2 × Rp1.400.000 = Rp2.800.000</p></div>
+      <div class="card" style="color:var(--ink)"><p class="num" style="color:var(--terra)">1 + 12</p><p style="font-size:38px;font-weight:700">order grosir + order eceran</p><p class="lbl" style="color:var(--muted)">Rp1.400.000 + 12 × Rp120.000 = Rp2.840.000</p></div>
+    </div>
+    <p class="note">Rumus: biaya tetap Rp2.800.000 ÷ margin kontribusi per order. Penguatan jalur grosir menjadi prioritas pemasaran.</p>
+  </div>
+  <div class="notes">BEP tercapai hanya dengan 2 order grosir per bulan, atau 1 grosir dan 12 eceran.</div>
+</section>
+
+<!-- 20 -->
+<section class="slide" data-title="Proyeksi tiga skenario bulanan" data-speaker="Azmy" data-time="17:00" data-section="Kelayakan finansial">
+  <div class="band" aria-hidden="true"></div>
+  <header><p class="kicker">Bagian 6 · Kelayakan finansial</p><h2>Proyeksi bulanan: tiga skenario</h2></header>
+  <div class="body">
+    <div class="grid" style="grid-template-columns:1.3fr .7fr;gap:30px;flex:1;align-items:start">
+      <table style="align-self:start;font-size:29px">
+        <caption>Biaya tetap Rp2.800.000 per bulan sudah dikurangkan pada laba bersih.</caption>
+        <thead><tr><th scope="col">Skenario</th><th scope="col" class="r">Order</th><th scope="col" class="r">Nilai barang</th><th scope="col" class="r">Laba bersih</th><th scope="col" class="r">Diterima 8 pengrajin</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Konservatif</th><td class="r">6 ecer, 1 grosir</td><td class="r">Rp28,8 jt</td><td class="r">−Rp680 rb</td><td class="r">Rp25,92 jt</td></tr>
+          <tr class="hl"><th scope="row">Dasar (target)</th><td class="r">10 ecer, 2 grosir</td><td class="r">Rp54 jt</td><td class="r">Rp1,2 jt</td><td class="r">Rp48,6 jt</td></tr>
+          <tr><th scope="row">Optimis</th><td class="r">16 ecer, 4 grosir</td><td class="r">Rp100,8 jt</td><td class="r">Rp4,72 jt</td><td class="r">Rp90,72 jt</td></tr>
+        </tbody>
+      </table>
+      <svg viewBox="0 0 420 400" role="img" aria-label="Diagram batang laba bersih bulanan: konservatif defisit Rp680 ribu, dasar Rp1,2 juta, optimis Rp4,72 juta" style="width:100%;height:auto;background:#fff;border:3px solid var(--ink);border-radius:18px">
+        <line x1="20" y1="290" x2="400" y2="290" stroke="#14213D" stroke-width="3"/>
+        <rect x="45" y="290" width="80" height="34" fill="#A83B16"/>
+        <rect x="170" y="229" width="80" height="61" fill="#14675F"/>
+        <rect x="295" y="50" width="80" height="240" fill="#14213D"/>
+        <g font-family="system-ui,sans-serif" font-size="26" font-weight="700" fill="#14213D" text-anchor="middle">
+          <text x="85" y="352">−680 rb</text><text x="210" y="219">1,2 jt</text><text x="335" y="40">4,72 jt</text>
+        </g>
+        <g font-family="system-ui,sans-serif" font-size="21" fill="#454F63" text-anchor="middle">
+          <text x="85" y="383">Konservatif</text><text x="210" y="383">Dasar</text><text x="335" y="383">Optimis</text>
+        </g>
+      </svg>
+    </div>
+    <p class="note">Bahkan pada skenario konservatif, pengrajin tetap menerima perputaran nilai barang Rp25,92 juta per bulan. Defisit awal ditutup dari dana awal.</p>
+  </div>
+  <div class="notes">Skenario dasar adalah target operasional: 12 order per bulan, laba bersih Rp1,2 juta, pengrajin menerima Rp48,6 juta. Jumlah order grosir menentukan profitabilitas.</div>
+</section>
+
+<!-- 21 -->
+<section class="slide" data-title="Delapan risiko utama dan mitigasi" data-speaker="Falza" data-time="17:30" data-section="Risiko dan keberlanjutan">
+  <div class="band" aria-hidden="true"></div>
+  <header><p class="kicker">Bagian 6 · Mitigasi risiko</p><h2>Delapan risiko utama, delapan mitigasi</h2></header>
+  <div class="body" style="top:225px">
+    <div class="grid c4" style="grid-template-rows:1fr 1fr;flex:1;gap:16px">
+      <div class="card sm"><span class="tag">Kode HS / dokumen</span><p>Checklist dokumen, konsultasi Klinik Ekspor dan mitra berlisensi.</p></div>
+      <div class="card sm"><span class="tag">Kualitas dan kapasitas</span><p>Kurasi sampel fisik, pembinaan, waktu cadangan produksi.</p></div>
+      <div class="card sm"><span class="tag">Ongkir eceran tinggi</span><p>Konsolidasi pengiriman, produk ringan, kuatkan jalur grosir.</p></div>
+      <div class="card sm"><span class="tag">Transaksi di luar platform</span><p>Perjanjian tertulis, bayar sebagian di muka, dokumentasi komunikasi.</p></div>
+      <div class="card sm"><span class="tag">Ketergantungan logistik</span><p>Minimal dua mitra logistik.</p></div>
+      <div class="card sm"><span class="tag">Kurasi menyingkirkan yang butuh</span><p>Jalur pembinaan dan tinjau ulang tiap kuartal.</p></div>
+      <div class="card sm"><span class="tag">Regulasi berubah</span><p>Tinjauan tiap kuartal bersama Klinik Ekspor dan mitra.</p></div>
+      <div class="card sm"><span class="tag">Fluktuasi kurs</span><p>Harga dalam mata uang tujuan, tinjau berkala.</p></div>
+    </div>
+  </div>
+  <div class="notes">Mitigasi dikunci lewat dua mitra logistik, perjanjian tertulis dengan pembayaran sebagian di muka untuk grosir, harga dalam mata uang tujuan, dan tinjauan regulasi per kuartal.</div>
+</section>
+
+<!-- 22 -->
+<section class="slide" data-title="Roadmap skalabilitas tiga fase" data-speaker="Falza" data-time="18:00" data-section="Risiko dan keberlanjutan">
+  <div class="band" aria-hidden="true"></div>
+  <header><p class="kicker">Bagian 6 · Skalabilitas dan keberlanjutan</p><h2>Tumbuh bertahap berbasis kinerja</h2></header>
+  <div class="body">
+    <div class="grid c3" style="flex:1;gap:22px">
+      <div class="card"><span class="tag t">Fase 1 · Bulan 1 sampai 12</span><h3>Pilot</h3><p style="font-size:30px">8 pengrajin Troso. Singapura bulan 1 sampai 6, Jepang bulan 7 sampai 12. Website tanpa checkout.</p></div>
+      <div class="card"><span class="tag o">Fase 2 · Bulan 13 sampai 24</span><h3>Ekspansi</h3><p style="font-size:30px">20 pengrajin, sentra tenun lain, standardisasi template dokumen ekspor.</p></div>
+      <div class="card"><span class="tag r">Fase 3 · Setelah bulan 24</span><h3>Diversifikasi</h3><p style="font-size:30px">Anyaman dan keramik; website dengan fitur checkout terintegrasi.</p></div>
+    </div>
+    <div class="card ink"><strong>Syarat naik fase:</strong> titik impas tercapai tiga bulan berturut-turut pada fase sebelumnya.</div>
+  </div>
+  <div class="notes">Disiplin berbasis kinerja, bukan hanya target waktu. Surplus direinvestasikan untuk pembinaan dan penambahan pengrajin.</div>
+</section>
+
+<!-- 23 -->
+<section class="slide dark" data-title="Kebutuhan pendanaan dan kemitraan" data-speaker="Ajani" data-time="18:30" data-section="Ajakan">
+  <div class="band" aria-hidden="true"></div>
+  <header><p class="kicker">Bagian 7 · Ajakan</p><h2>Dukungan yang kami butuhkan</h2></header>
+  <div class="body">
+    <div class="grid" style="grid-template-columns:.9fr 1.1fr;gap:34px;flex:1">
+      <div class="card" style="color:var(--ink)">
+        <p class="lbl" style="color:var(--muted)">Pendanaan awal</p>
+        <p class="num">Rp8.400.000</p>
+        <p style="font-size:32px">3 bulan × biaya tetap Rp2.800.000: kurasi pengrajin, uji pasar Singapura, traksi awal. Penyangga hingga titik impas, tanpa ketergantungan hibah berkelanjutan.</p>
+      </div>
+      <div class="card" style="background:transparent;border-color:var(--ochre);color:var(--paper)">
+        <h3>Kemitraan strategis</h3>
+        <ul class="l">
+          <li>Investor dampak dan lembaga inkubator: tata kelola bisnis sosial</li>
+          <li>Mitra logistik dan <em>forwarder</em> berlisensi: konsolidasi pengiriman</li>
+          <li>Ritel, butik, dan kurator desain di Singapura dan Jepang: pesanan grosir pertama</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="notes">Dana bersumber dari modal tim atau hibah kompetisi. Setelah itu usaha berdiri mandiri dari komisi.</div>
+</section>
+
+<!-- 24 -->
+<section class="slide dark" data-title="Penutup" data-speaker="Ajani" data-time="19:30" data-section="Ajakan">
+  <div class="band" aria-hidden="true"></div><div class="diamonds" aria-hidden="true"></div>
+  <div class="hero">
+    <p class="kicker">Penutup</p>
+    <h2 style="font-size:72px;margin-top:22px;max-width:1300px">Setiap lembar tenun ikat Desa Troso layak mendapat panggung dunia.</h2>
+    <p class="sub">Mari memastikan nilai karya itu kembali ke tangan mereka yang menenunnya.</p>
+    <p class="sub" style="font-family:var(--serif);font-size:56px;margin-top:40px;color:var(--ochre)">Terima kasih.</p>
+    <p class="sub" style="font-size:24px;margin-top:40px"><a href="https://sites.google.com/view/duniakainindonesian-handwoven/full-page-embed" style="color:#fff">sites.google.com/view/duniakainindonesian-handwoven</a></p>
+  </div>
+  <div class="notes">Penutup. Pegang kain tenun asli sekali lagi bila ada. Buka sesi tanya jawab.</div>
+</section>
+
+</main>
+</div>
+
+<aside id="notes" aria-label="Catatan pembicara" hidden></aside>
+
+<nav class="controls" aria-label="Kontrol presentasi">
+  <button id="prev" type="button" aria-label="Langkah sebelumnya">◀<span class="txt"> Sebelumnya</span></button>
+  <button id="next" type="button" aria-label="Langkah berikutnya"><span class="txt">Berikutnya </span>▶</button>
+  <span class="count" id="count" aria-hidden="true">1 / 1</span>
+  <input id="range" type="range" min="1" max="1" value="1" aria-label="Pindah ke slide">
+  <button id="btn-ov" type="button" aria-haspopup="dialog">Ringkasan<span class="txt"> (O)</span></button>
+  <button id="btn-notes" type="button" aria-pressed="false">Catatan<span class="txt"> (N)</span></button>
+  <button id="btn-fs" type="button" aria-pressed="false">Layar penuh<span class="txt"> (F)</span></button>
+  <button id="btn-help" type="button" aria-haspopup="dialog" aria-label="Bantuan pintasan keyboard">?</button>
+</nav>
+
+<div id="toast" role="status" hidden></div>
+
+<dialog id="dlg-ov" aria-labelledby="ov-h">
+  <button class="close" type="button" data-close>Tutup (Esc)</button>
+  <h2 id="ov-h">Ringkasan slide</h2>
+  <ul class="ovg" id="ovg"></ul>
+</dialog>
+
+<dialog id="dlg-help" aria-labelledby="help-h">
+  <button class="close" type="button" data-close>Tutup (Esc)</button>
+  <h2 id="help-h">Pintasan keyboard dan mouse</h2>
+  <table>
+    <thead><tr><th scope="col">Aksi</th><th scope="col">Tombol</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Langkah berikutnya</th><td><kbd>→</kbd> <kbd>↓</kbd> <kbd>Spasi</kbd> <kbd>PageDown</kbd> <kbd>Enter</kbd></td></tr>
+      <tr><th scope="row">Langkah sebelumnya</th><td><kbd>←</kbd> <kbd>↑</kbd> <kbd>PageUp</kbd> <kbd>Backspace</kbd></td></tr>
+      <tr><th scope="row">Slide pertama / terakhir</th><td><kbd>Home</kbd> / <kbd>End</kbd></td></tr>
+      <tr><th scope="row">Loncat ke nomor slide</th><td>ketik angka lalu <kbd>Enter</kbd></td></tr>
+      <tr><th scope="row">Ringkasan slide</th><td><kbd>O</kbd></td></tr>
+      <tr><th scope="row">Catatan pembicara</th><td><kbd>N</kbd></td></tr>
+      <tr><th scope="row">Layar penuh</th><td><kbd>F</kbd></td></tr>
+      <tr><th scope="row">Bantuan ini</th><td><kbd>?</kbd> atau <kbd>H</kbd></td></tr>
+      <tr><th scope="row">Mouse dan layar sentuh</th><td>roda gulir, geser kiri/kanan, tombol dan penggeser di bawah</td></tr>
+      <tr><th scope="row">Cetak atau simpan PDF</th><td><kbd>Ctrl</kbd>+<kbd>P</kbd>, satu slide per halaman 16:9</td></tr>
+    </tbody>
+  </table>
+  <p style="margin-top:12px">Beberapa slide (hook, kanvas 10 blok, empat indikator) memunculkan isi bertahap pada setiap langkah.</p>
+</dialog>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const stage = $('#stage'), frame = $('#frame'), live = $('#live'), notesEl = $('#notes');
+  const slides = [...document.querySelectorAll('.slide')];
+  const N = slides.length;
+  const frags = slides.map(s => [...s.querySelectorAll('[data-frag]')]);
+  let cur = 0, shown = 0, notesOpen = false;
+
+  // footer + a11y attributes
+  slides.forEach((s, i) => {
+    s.setAttribute('role', 'group');
+    s.setAttribute('aria-roledescription', 'slide');
+    s.setAttribute('aria-label', `${i + 1} dari ${N}: ${s.dataset.title}`);
+    if (i > 0 && !s.querySelector('.hero')) {
+      const f = document.createElement('footer');
+      f.setAttribute('aria-hidden', 'true');
+      f.innerHTML = `<span class="brand">DuniaKain</span><span class="who"><span>${s.dataset.section}</span><span class="pill">${s.dataset.speaker} · ${s.dataset.time}</span><span>${i + 1} / ${N}</span></span>`;
+      s.appendChild(f);
+    }
+  });
+  const range = $('#range'); range.max = N;
+
+  // ---------- layout ----------
+  function fit() {
+    const ctl = $('.controls').offsetHeight;
+    document.documentElement.style.setProperty('--ctl', ctl + 'px');
+    const nh = notesOpen ? notesEl.offsetHeight : 0;
+    frame.style.setProperty('--bottom', (ctl + nh) + 'px');
+    const w = frame.clientWidth, h = frame.clientHeight;
+    const sc = Math.min(w / 1920, h / 1080);
+    stage.style.transform = `translate(-50%,-50%) scale(${sc})`;
+  }
+  addEventListener('resize', fit);
+
+  // ---------- state ----------
+  const hashSet = () => { try { history.replaceState(null, '', '#' + (cur + 1)); } catch (e) {} };
+  function render(announce = true) {
+    slides.forEach((s, i) => {
+      const a = i === cur;
+      s.classList.toggle('active', a);
+      s.inert = !a;
+      s.setAttribute('aria-hidden', a ? 'false' : 'true');
+    });
+    frags[cur].forEach((f, k) => f.classList.toggle('on', k < shown));
+    $('#count').textContent = `${cur + 1} / ${N}`;
+    range.value = cur + 1;
+    range.setAttribute('aria-valuetext', `Slide ${cur + 1} dari ${N}: ${slides[cur].dataset.title}`);
+    const s = slides[cur], tf = frags[cur].length;
+    notesEl.innerHTML = `<strong>Slide ${cur + 1}/${N} · ${s.dataset.speaker} · menit ${s.dataset.time}${tf ? ` · langkah ${shown}/${tf}` : ''}</strong><br>${$('.notes', s).innerHTML}`;
+    document.title = `${cur + 1}/${N} ${s.dataset.title} | DuniaKain`;
+    hashSet();
+    if (announce) live.textContent = `Slide ${cur + 1} dari ${N}: ${s.dataset.title}. Pembicara ${s.dataset.speaker}.` + (tf ? ` Langkah ${shown} dari ${tf}.` : '');
+    $('#prev').disabled = cur === 0 && shown === 0;
+    $('#next').disabled = cur === N - 1 && shown === tf;
+    if (notesOpen) fit();
+  }
+  function go(i, all = true) {
+    cur = Math.max(0, Math.min(N - 1, i));
+    shown = all ? frags[cur].length : 0;
+    render();
+  }
+  function next() {
+    if (shown < frags[cur].length) { shown++; render(); }
+    else if (cur < N - 1) { cur++; shown = 0; render(); }
+  }
+  function prev() {
+    if (shown > 0) { shown--; render(); }
+    else if (cur > 0) { cur--; shown = frags[cur].length; render(); }
+  }
+
+  // ---------- controls ----------
+  $('#next').onclick = next; $('#prev').onclick = prev;
+  range.addEventListener('input', () => go(+range.value - 1));
+  function toggleNotes() {
+    notesOpen = !notesOpen;
+    notesEl.hidden = !notesOpen;
+    $('#btn-notes').setAttribute('aria-pressed', notesOpen);
+    fit();
+  }
+  $('#btn-notes').onclick = toggleNotes;
+  async function toggleFS() {
+    try { document.fullscreenElement ? await document.exitFullscreen() : await document.documentElement.requestFullscreen(); } catch (e) { toast('Layar penuh tidak tersedia di tampilan ini'); }
+  }
+  $('#btn-fs').onclick = toggleFS;
+  document.addEventListener('fullscreenchange', () => { $('#btn-fs').setAttribute('aria-pressed', !!document.fullscreenElement); setTimeout(fit, 50); });
+
+  // dialogs
+  const dOv = $('#dlg-ov'), dHelp = $('#dlg-help');
+  document.querySelectorAll('dialog [data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+  [dOv, dHelp].forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
+  const ovg = $('#ovg');
+  slides.forEach((s, i) => {
+    const li = document.createElement('li'), b = document.createElement('button');
+    b.type = 'button';
+    b.innerHTML = `<b>${i + 1}. ${s.dataset.title}</b><span>${s.dataset.speaker} · menit ${s.dataset.time}</span>`;
+    b.onclick = () => { dOv.close(); go(i, false); };
+    li.appendChild(b); ovg.appendChild(li);
+  });
+  function openOv() {
+    ovg.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-current', i === cur ? 'true' : 'false'));
+    dOv.showModal(); ovg.children[cur].firstChild.focus();
+  }
+  $('#btn-ov').onclick = openOv;
+  $('#btn-help').onclick = () => dHelp.showModal();
+
+  // toast + number jump
+  let tt, buf = '', bt;
+  function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => t.hidden = true, 1600); }
+
+  // ---------- keyboard ----------
+  document.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (document.querySelector('dialog[open]')) return;
+    const t = e.target, onCtl = t.closest && t.closest('button,a,summary');
+    if (t.tagName === 'INPUT' && t.type !== 'range') return;
+    if (t.tagName === 'INPUT' && /^Arrow|^Home$|^End$|^Page/.test(e.key)) return; // native slider handling
+    const k = e.key;
+    if ((k === ' ' || k === 'Enter') && onCtl) return; // let buttons/links activate natively
+    if (/^[0-9]$/.test(k)) { buf += k; toast('Ke slide: ' + buf); clearTimeout(bt); bt = setTimeout(() => buf = '', 1500); return; }
+    if (k === 'Enter' && buf) { const n = parseInt(buf, 10); buf = ''; if (n >= 1 && n <= N) go(n - 1, false); else toast('Slide tidak ada'); e.preventDefault(); return; }
+    switch (k) {
+      case 'ArrowRight': case 'ArrowDown': case 'PageDown': case ' ': case 'Enter': e.preventDefault(); next(); break;
+      case 'ArrowLeft': case 'ArrowUp': case 'PageUp': case 'Backspace': e.preventDefault(); prev(); break;
+      case 'Home': e.preventDefault(); go(0, false); break;
+      case 'End': e.preventDefault(); go(N - 1, true); break;
+      case 'f': case 'F': toggleFS(); break;
+      case 'n': case 'N': toggleNotes(); break;
+      case 'o': case 'O': openOv(); break;
+      case '?': case 'h': case 'H': dHelp.showModal(); break;
+    }
+  });
+
+  // ---------- mouse wheel + touch ----------
+  let wl = false;
+  frame.addEventListener('wheel', e => {
+    e.preventDefault();
+    if (wl || Math.abs(e.deltaY) < 20) return;
+    wl = true; setTimeout(() => wl = false, 550);
+    e.deltaY > 0 ? next() : prev();
+  }, { passive: false });
+  let sx = null, sy = null;
+  frame.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') { sx = e.clientX; sy = e.clientY; } });
+  frame.addEventListener('pointerup', e => {
+    if (sx === null) return;
+    const dx = e.clientX - sx, dy = e.clientY - sy; sx = sy = null;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) dx < 0 ? next() : prev();
+  });
+
+  // idle hide of control bar in fullscreen
+  let it;
+  const wake = () => { document.body.classList.remove('idle'); clearTimeout(it); if (document.fullscreenElement) it = setTimeout(() => document.body.classList.add('idle'), 2500); };
+  ['mousemove', 'pointerdown', 'keydown'].forEach(ev => addEventListener(ev, wake));
+
+  // ---------- init ----------
+  const h = parseInt(location.hash.slice(1), 10);
+  cur = h >= 1 && h <= N ? h - 1 : 0;
+  shown = cur > 0 ? frags[cur].length : 0;
+  addEventListener('hashchange', () => { const n = parseInt(location.hash.slice(1), 10); if (n >= 1 && n <= N && n - 1 !== cur) go(n - 1, true); });
+  fit(); render(false);
+  stage.focus({ preventScroll: true });
+})();
+</script>
+</body>
+</html>
